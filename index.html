@@ -789,13 +789,25 @@ function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.flo
 function makeCode(){ let c=''; for(let i=0;i<4;i++) c+=Math.floor(Math.random()*10); return c; }
 
 /* ---------- networking ---------- */
-const BUILD='b15';
+const BUILD='b16';
 (function(){ try{
   fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{
     const m=/const BUILD='(b\d+)'/.exec(t);
     if(m&&m[1]!==BUILD&&!sessionStorage.getItem('onl_reload_'+m[1])){ sessionStorage.setItem('onl_reload_'+m[1],'1'); (function(){ const q=new URLSearchParams(location.search); q.set('v',m[1]); location.replace(location.pathname+'?'+q.toString()); })(); }
   }).catch(()=>{});
 }catch(e){} })();
+let ICE_SERVERS=[
+  {urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302','stun:stun.cloudflare.com:3478','stun:global.stun.twilio.com:3478','stun:openrelay.metered.ca:80']}
+];
+(async function(){ try{
+  const secret='openrelayprojectsecret';
+  const user=String(Math.floor(Date.now()/1000)+6*3600);
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-1'},false,['sign']);
+  const sig=await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(user));
+  const cred=btoa(String.fromCharCode.apply(null,new Uint8Array(sig)));
+  ICE_SERVERS.push({urls:['turn:staticauth.openrelay.metered.ca:80','turn:staticauth.openrelay.metered.ca:80?transport=tcp','turn:staticauth.openrelay.metered.ca:443','turns:staticauth.openrelay.metered.ca:443?transport=tcp'],username:user,credential:cred});
+}catch(e){} })();
+function peerOpts(){ return {config:{iceServers:ICE_SERVERS,iceCandidatePoolSize:4}}; }
 const SESS_KEY='onl_sess_v1';
 function myPid(){ let p=''; try{ p=localStorage.getItem('onl_pid')||''; if(!p){ p=Math.random().toString(36).slice(2)+Date.now().toString(36); localStorage.setItem('onl_pid',p); } }catch(e){ p='tmp'+Math.random().toString(36).slice(2); } return p; }
 let joinWanted=false, peerGen=0, pendingRoomName='';
@@ -830,7 +842,7 @@ function hostPeer(code, name, resume){
   const alive=()=>gen===peerGen;
   for(const id in conns){ if(!conns[id]||!conns[id].open) delete conns[id]; }
   if(peer){ try{peer.destroy()}catch(e){} }
-  peer=new Peer(PREFIX+code);
+  peer=new Peer(PREFIX+code,peerOpts());
   peer.on('open', id=>{
     if(!alive()) return;
     myId=id;
@@ -871,9 +883,9 @@ function guestPeer(code, attempt){
   const alive=()=>gen===peerGen&&joinWanted;
   const rejoin=!!G;
   if(peer){ try{peer.destroy()}catch(e){} }
-  peer=new Peer();
+  peer=new Peer(undefined,peerOpts());
   let gotState=false;
-  const to=setTimeout(()=>{ if(alive()&&!gotState) guestFail(code, attempt); },15000);
+  const to=setTimeout(()=>{ if(alive()&&!gotState) guestFail(code, attempt); },25000);
   peer.on('open', id=>{
     if(!alive()) return;
     myId=id;
@@ -896,13 +908,24 @@ function guestPeer(code, attempt){
   peer.on('disconnected', ()=>{ if(!alive())return; try{peer.reconnect()}catch(e){} });
   peer.on('error', e=>{ if(!alive())return; if(e.type==='peer-unavailable'){ clearTimeout(to); guestFail(code, attempt, 'notfound'); } });
 }
+function retryJoin(code){ app.innerHTML='<p style="text-align:center;color:#94a3b8;margin-top:20px">بنحاول تاني... ⏳</p>'; joinRoom(myName,code); }
 function guestFail(code, attempt, why){
   if(!joinWanted) return;
   attempt=(attempt||0)+1;
-  if(attempt<=6){ toast('بنحاول نوصل بالغرفة… محاولة '+attempt); setTimeout(()=>{ if(joinWanted&&!isHost) guestPeer(code, attempt); },4000); return; }
-  toast(why==='notfound'?'الكود مش صحيح أو الغرفة اتقفلت':'الاتصال مكملش، جرب تاني (ممكن الشبكة تكون ضعيفة)');
-  clearSess(); try{peer.destroy()}catch(e){} G=null; goHome();
+  if(attempt<=3){ toast('بنحاول نوصل بالغرفة… محاولة '+attempt+' من 4'); setTimeout(()=>{ if(joinWanted&&!isHost) guestPeer(code, attempt); },3000); return; }
+  joinWanted=false; peerGen++;
+  clearSess(); try{peer.destroy()}catch(e){} peer=null; G=null; conns={};
+  const msg= why==='notfound' ? 'الكود مش صحيح أو صاحب الغرفة قفل الصفحة. اتأكد من الكود واطلب من صاحب الغرفة يفضل فاتح الصفحة.' : 'الاتصال مكملش. ممكن شبكة أحدكم بتمنع الاتصال المباشر. جرب واي فاي بدل النت، أو اطلب من صاحب الغرفة يفتح الغرفة من شبكة تانية.';
+  app.innerHTML=`<div class="glass" style="border-radius:1.6rem;padding:20px;text-align:center">
+    <div style="font-size:40px">😕</div>
+    <p style="font-weight:900;margin:8px 0 6px">مقدرناش ندخل الغرفة ${esc(code)}</p>
+    <p style="color:#94a3b8;font-size:.85rem;line-height:1.7;margin:0 0 14px">${msg}</p>
+    <button class="onl-btn" onclick="retryJoin('${esc(code)}')">🔄 جرب تاني</button>
+    <button class="onl-btn onl-btn-ghost" style="margin-top:10px" onclick="goHome()">رجوع</button>
+  </div>`;
+  updateMicTop();
 }
+
 function hostMsg(c,d){
   if(!G) return;
   if(d.t==='join'){
