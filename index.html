@@ -60,7 +60,7 @@ h1{font-size:1.4rem!important}
 <div class="onl-toast" id="toast"></div>
 <div aria-hidden="true" style="position:fixed;inset:0;pointer-events:none;z-index:0"><div style="position:absolute;top:-80px;left:-80px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(220,38,38,.18),rgba(220,38,38,0) 70%);filter:blur(40px)"></div><div style="position:absolute;bottom:-100px;left:-60px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(79,70,229,.16),rgba(79,70,229,0) 70%);filter:blur(50px)"></div></div>
 <div class="app-root">
-  <div style="display:flex;align-items:center;justify-content:flex-start;margin-bottom:10px;flex-shrink:0;position:relative;z-index:1">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-shrink:0;position:relative;z-index:1">
     <div class="glass hdr-pill" style="display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:1rem">
       <img src="icon.png" alt="Mo Khalefa Ai" style="width:34px;height:34px;border-radius:10px">
       <div style="text-align:right;line-height:1.15">
@@ -68,6 +68,7 @@ h1{font-size:1.4rem!important}
         <div style="font-size:13px;color:#ef4444;font-weight:900">Mo Khalefa Ai</div>
       </div>
     </div>
+    <div id="micTop"></div>
   </div>
   <div style="text-align:center;margin-bottom:12px;flex-shrink:0">
     <div class="logo-badge" style="width:56px;height:56px;border-radius:1.2rem;margin:0 auto 6px;background:#b91c1c;box-shadow:0 0 25px rgba(220,38,38,.35);display:flex;align-items:center;justify-content:center"><svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg></div>
@@ -1066,7 +1067,7 @@ function goHome(){
   if(peer){ try{peer.destroy()}catch(e){} }
   peer=null; G=null; conns={}; isHost=false;
   voiceOff();
-  renderHome();
+  renderHome(); updateMicTop();
 }
 function voiceOff(){
   voiceOn=false;
@@ -1074,8 +1075,11 @@ function voiceOff(){
   micStream=null; mediaConns={};
   document.querySelectorAll('audio[data-voice]').forEach(a=>a.remove());
 }
-function voiceBtnHtml(){
-  return `<button class="onl-voice ${voiceOn?'on':''}" onclick="toggleVoice()" style="min-height:44px">${voiceOn?'🎤 الميك شغال - اضغط للقفل':'🎙️ الميك مقفول - اضغط للتشغيل'}</button>`;
+function voiceBtnHtml(){ return ''; }
+function updateMicTop(){
+  const el=document.getElementById('micTop'); if(!el) return;
+  if(!G){ el.innerHTML=''; return; }
+  el.innerHTML=`<button class="onl-voice ${voiceOn?'on':''}" onclick="toggleVoice()" style="min-height:44px;padding:.4rem .9rem;${voiceOn?'background:rgba(22,163,74,.25);border-color:rgba(34,197,94,.6)':''}">${voiceOn?'🎤 الميك شغال':'🎙️ شغّل الميك'}</button>`;
 }
 function renderHome(){
   const urlCode=new URLSearchParams(location.search).get('room')||'';
@@ -1109,6 +1113,7 @@ function curP(){ return G&&G.players[G.cur]; }
 function amCur(){ const c=curP(); return c&&c.id===myId; }
 
 function render(){
+  updateMicTop();
   if(!G){ renderHome(); return; }
   if(voiceOn) callAll();
   const ph=G.phase;
