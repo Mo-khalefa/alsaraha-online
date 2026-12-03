@@ -789,7 +789,7 @@ function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.flo
 function makeCode(){ let c=''; for(let i=0;i<4;i++) c+=Math.floor(Math.random()*10); return c; }
 
 /* ---------- networking ---------- */
-const BUILD='b16';
+const BUILD='b17';
 (function(){ try{
   fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{
     const m=/const BUILD='(b\d+)'/.exec(t);
@@ -810,7 +810,7 @@ let ICE_SERVERS=[
 function peerOpts(){ return {config:{iceServers:ICE_SERVERS,iceCandidatePoolSize:4}}; }
 const SESS_KEY='onl_sess_v1';
 function myPid(){ let p=''; try{ p=localStorage.getItem('onl_pid')||''; if(!p){ p=Math.random().toString(36).slice(2)+Date.now().toString(36); localStorage.setItem('onl_pid',p); } }catch(e){ p='tmp'+Math.random().toString(36).slice(2); } return p; }
-let joinWanted=false, peerGen=0, pendingRoomName='';
+let joinWanted=false, peerGen=0, pendingRoomName='', hostTries=0;
 function saveSess(){ try{ if(!G) return; localStorage.setItem(SESS_KEY, JSON.stringify({role:isHost?'host':'guest', code:G.code, name:myName, G:G, ts:Date.now()})); }catch(e){} }
 function loadSess(){ try{ const x=JSON.parse(localStorage.getItem(SESS_KEY)||'null'); if(!x||!x.code||Date.now()-(x.ts||0)>2*3600*1000) return null; return x; }catch(e){ return null; } }
 function clearSess(){ try{ localStorage.removeItem(SESS_KEY); }catch(e){} }
@@ -834,7 +834,7 @@ window.addEventListener('focus', ()=>ensureConn());
 window.addEventListener('online', ()=>ensureConn());
 
 function hostRoom(name,roomName){
-  myName=name; isHost=true; pendingRoomName=roomName||'';
+  myName=name; isHost=true; pendingRoomName=roomName||''; hostTries=0;
   hostPeer(makeCode(), name, false);
 }
 function hostPeer(code, name, resume){
@@ -843,7 +843,9 @@ function hostPeer(code, name, resume){
   for(const id in conns){ if(!conns[id]||!conns[id].open) delete conns[id]; }
   if(peer){ try{peer.destroy()}catch(e){} }
   peer=new Peer(PREFIX+code,peerOpts());
+  const openTO=setTimeout(()=>{ if(alive()&&!G&&peer&&!peer.open) hostRetry('timeout'); },20000);
   peer.on('open', id=>{
+    clearTimeout(openTO);
     if(!alive()) return;
     myId=id;
     if(!G){
@@ -865,13 +867,29 @@ function hostPeer(code, name, resume){
   peer.on('close', ()=>{ if(alive()&&isHost&&G) setTimeout(ensureHost,2000); });
   peer.on('error', e=>{
     if(!alive()) return;
+    clearTimeout(openTO);
     if(e.type==='unavailable-id'){
       if(G){ setTimeout(()=>{ if(alive()&&isHost&&G) hostPeer(code,name,true); },3000); }
-      else hostRoom(name);
+      else hostRetry('unavailable-id');
       return;
     }
-    if(!G){ toast('حصلت مشكلة في الاتصال، جرب تاني'); goHome(); }
+    if(G){ setTimeout(()=>{ if(isHost&&G) ensureHost(); },3000); return; }
+    hostRetry(e.type||'error');
   });
+}
+function hostRetry(type){
+  hostTries++;
+  if(hostTries<=4){ toast('بنحاول نفتح الغرفة… محاولة '+hostTries); setTimeout(()=>{ if(isHost&&!G) hostPeer(makeCode(),myName,false); },type==='unavailable-id'?300:2000); return; }
+  isHost=false; peerGen++; try{peer.destroy()}catch(e){} peer=null;
+  app.innerHTML=`<div class="glass" style="border-radius:1.6rem;padding:20px;text-align:center">
+    <div style="font-size:40px">😕</div>
+    <p style="font-weight:900;margin:8px 0 6px">مقدرناش نفتح الغرفة</p>
+    <p style="color:#94a3b8;font-size:.85rem;line-height:1.7;margin:0 0 6px">السيرفر اللي بيوصل اللاعبين ببعض مردش من شبكتك. جرب واي فاي بدل النت (أو العكس)، وبعدين اضغط جرب تاني.</p>
+    <p style="color:#64748b;font-size:.7rem;margin:0 0 14px" dir="ltr">code: ${esc(type)}</p>
+    <button class="onl-btn" onclick="hostRoom(myName,pendingRoomName);app.innerHTML='<p style=\'text-align:center;color:#94a3b8;margin-top:20px\'>بنفتح الغرفة... ⏳</p>'">🔄 جرب تاني</button>
+    <button class="onl-btn onl-btn-ghost" style="margin-top:10px" onclick="goHome()">رجوع</button>
+  </div>`;
+  updateMicTop();
 }
 function joinRoom(name,code){
   myName=name; isHost=false;
