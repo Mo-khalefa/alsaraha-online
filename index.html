@@ -829,7 +829,7 @@ function joinRoom(name,code){
   peer=new Peer();
   let done=false;
   const fail=()=>{ if(done)return; done=true; toast('الكود مش صحيح أو الغرفة اتقفلت'); try{peer.destroy()}catch(e){} goHome(); };
-  setTimeout(()=>{ if(!G) fail(); },9000);
+  setTimeout(()=>{ if(!G) fail(); },25000);
   peer.on('open', id=>{
     myId=id;
     const c=peer.connect(PREFIX+code,{reliable:true});
@@ -1037,7 +1037,7 @@ function nameCheck(){
   return n;
 }
 function doHost(){ const n=nameCheck(); if(!n)return; if(typeof Peer==='undefined'){toast('مشكلة في تحميل الاتصال، ريفريش الصفحة');return;} app.innerHTML='<p class="center muted mt">بنفتح الغرفة... ⏳</p>'; wirePeerVoiceSoon(); hostRoom(n); }
-function doJoin(){ const n=nameCheck(); if(!n)return; const c=($('cd').value||'').trim(); if(!/^\d{4}$/.test(c)){ toast('الكود ٤ أرقام'); return; } if(typeof Peer==='undefined'){toast('مشكلة في تحميل الاتصال، ريفريش الصفحة');return;} app.innerHTML='<p class="center muted mt">بندخل الغرفة... ⏳</p>'; wirePeerVoiceSoon(); joinRoom(n,c); }
+function doJoin(){ const n=nameCheck(); if(!n)return; const c=($('cd').value||'').trim(); if(!/^\d{4}$/.test(c)){ toast('الكود ٤ أرقام'); return; } if(typeof Peer==='undefined'){toast('مشكلة في تحميل الاتصال، ريفريش الصفحة');return;} app.innerHTML='<p class="center muted mt">بنتصل وبندخل الغرفة... ⏳<br><span style="font-size:12px">أول مرة ممكن تاخد ثواني</span></p>'; wirePeerVoiceSoon(); joinRoom(n,c); }
 function wirePeerVoiceSoon(){ /* voice handler attached once peer exists */ const t=setInterval(()=>{ if(peer){ wirePeerVoice(); clearInterval(t);} },300); setTimeout(()=>clearInterval(t),15000); }
 
 function me(){ return G&&G.players.find(p=>p.id===myId); }
