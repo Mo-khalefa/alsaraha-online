@@ -789,7 +789,7 @@ function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.flo
 function makeCode(){ let c=''; for(let i=0;i<4;i++) c+=Math.floor(Math.random()*10); return c; }
 
 /* ---------- networking ---------- */
-const BUILD='b14';
+const BUILD='b15';
 (function(){ try{
   fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{
     const m=/const BUILD='(b\d+)'/.exec(t);
@@ -1132,7 +1132,7 @@ function nameCheck(){
   localStorage.setItem('saraha_name',n);
   return n;
 }
-function doHost(){ const n=nameCheck(); if(!n)return; if(typeof Peer==='undefined'){toast('مشكلة في تحميل الاتصال، ريفريش الصفحة');return;} app.innerHTML='<p style="text-align:center;color:#94a3b8;margin-top:20px">بنفتح الغرفة... ⏳</p>'; wirePeerVoiceSoon(); hostRoom(n, (($('rn')&&$('rn').value)||'').trim().slice(0,24)); }
+function doHost(){ const n=nameCheck(); if(!n)return; const rnv=((document.getElementById('rn')||{}).value||'').trim().slice(0,24); if(typeof Peer==='undefined'){toast('مشكلة في تحميل الاتصال، ريفريش الصفحة');return;} app.innerHTML='<p style="text-align:center;color:#94a3b8;margin-top:20px">بنفتح الغرفة... ⏳</p>'; wirePeerVoiceSoon(); hostRoom(n, rnv); }
 function doJoin(){ const n=nameCheck(); if(!n)return; const c=($('cd').value||'').trim(); if(!/^\d{4}$/.test(c)){ toast('الكود ٤ أرقام'); return; } if(typeof Peer==='undefined'){toast('مشكلة في تحميل الاتصال، ريفريش الصفحة');return;} app.innerHTML='<p style="text-align:center;color:#94a3b8;margin-top:20px">بنتصل وبندخل الغرفة... ⏳<br><span style="font-size:.72rem">أول مرة ممكن تاخد ثواني</span></p>'; wirePeerVoiceSoon(); joinRoom(n,c); }
 function wirePeerVoiceSoon(){ const t=setInterval(()=>{ if(peer){ wirePeerVoice(); clearInterval(t);} },300); setTimeout(()=>clearInterval(t),15000); }
 
