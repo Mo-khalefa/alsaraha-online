@@ -789,6 +789,7 @@ function makeCode(){ let c=''; for(let i=0;i<4;i++) c+=Math.floor(Math.random()*
 
 /* ---------- networking ---------- */
 const SESS_KEY='onl_sess_v1';
+function myPid(){ let p=''; try{ p=localStorage.getItem('onl_pid')||''; if(!p){ p=Math.random().toString(36).slice(2)+Date.now().toString(36); localStorage.setItem('onl_pid',p); } }catch(e){ p='tmp'+Math.random().toString(36).slice(2); } return p; }
 let joinWanted=false, peerGen=0;
 function saveSess(){ try{ if(!G) return; localStorage.setItem(SESS_KEY, JSON.stringify({role:isHost?'host':'guest', code:G.code, name:myName, G:G, ts:Date.now()})); }catch(e){} }
 function loadSess(){ try{ const x=JSON.parse(localStorage.getItem(SESS_KEY)||'null'); if(!x||!x.code||Date.now()-(x.ts||0)>2*3600*1000) return null; return x; }catch(e){ return null; } }
@@ -828,12 +829,12 @@ function hostPeer(code, name, resume){
     if(!G){
       G=freshGame();
       G.code=code;
-      G.players.push({id:myId,name:myName,score:0});
+      G.players.push({id:myId,name:myName,score:0,pid:myPid()});
     }
     peer.on('connection', c=>{
       c.on('data', d=>hostMsg(c,d));
-      c.on('close', ()=>hostDrop(c));
-      c.on('error', ()=>hostDrop(c));
+      c.on('close', ()=>hostDrop(c.peer,c));
+      c.on('error', ()=>hostDrop(c.peer,c));
     });
     if(voiceOn&&micStream){ wirePeerVoice(); setTimeout(callAll,2000); }
     if(resume) toast('الغرفة رجعت تاني ✅');
@@ -870,7 +871,7 @@ function guestPeer(code, attempt){
     myId=id;
     const c=peer.connect(PREFIX+code,{reliable:true});
     conns={host:c};
-    c.on('open', ()=>{ c.send({t:'join',name:myName,rejoin:rejoin}); });
+    c.on('open', ()=>{ c.send({t:'join',name:myName,rejoin:rejoin,pid:myPid()}); });
     c.on('data', d=>{
       if(!alive()) return;
       if(d.t==='state'){ gotState=true; clearTimeout(to); G=d.s; saveSess(); if(voiceOn&&micStream){ wirePeerVoice(); setTimeout(callAll,2000); } render(); }
@@ -898,30 +899,42 @@ function hostMsg(c,d){
   if(!G) return;
   if(d.t==='join'){
     const nm=String(d.name||'لاعب').slice(0,20);
-    if(d.rejoin){
-      const old=G.players.find(p=>p.name===nm && p.id!==myId && !conns[p.id]);
-      if(old){
-        delete conns[old.id];
-        old.id=c.peer;
-        conns[c.peer]=c;
-        broadcast(); return;
-      }
+    const pid=String(d.pid||'').slice(0,40);
+    let old=pid?G.players.find(p=>p.pid===pid && p.id!==myId):null;
+    if(!old && d.rejoin) old=G.players.find(p=>p.name===nm && p.id!==myId && (p.off||!conns[p.id]));
+    if(old){
+      const oc=conns[old.id];
+      delete conns[old.id];
+      if(oc&&oc!==c){ try{oc.close()}catch(e){} }
+      old.id=c.peer; old.off=false; old.pid=pid||old.pid;
+      conns[c.peer]=c;
+      c.send({t:'state',s:G}); broadcast(); return;
     }
     if(G.players.some(p=>p.id===c.peer)){ conns[c.peer]=c; c.send({t:'state',s:G}); return; }
     if(G.phase!=='lobby'){ c.send({t:'err',msg:'اللعبة بدأت خلاص، استنى الجولة الجاية'}); return; }
     if(G.players.length>=MAXP){ c.send({t:'err',msg:'الغرفة مليانة (٨ لاعبين)'}); return; }
     conns[c.peer]=c;
-    G.players.push({id:c.peer,name:nm,score:0});
+    G.players.push({id:c.peer,name:nm,score:0,pid:pid});
     broadcast(); return;
   }
   if(d.t==='act') hostAct(c.peer,d.act,d.data);
 }
-function hostDrop(peerId){
+function hostDrop(peerId,c){
   if(!G||!conns[peerId]) return;
+  if(c&&conns[peerId]!==c) return;
   delete conns[peerId];
-  const i=G.players.findIndex(p=>p.id===peerId);
+  const pl=G.players.find(p=>p.id===peerId);
+  if(!pl) return;
+  pl.off=true; broadcast();
+  setTimeout(()=>{
+    if(!G||!pl.off||G.players.indexOf(pl)<0) return;
+    removePlayer(pl);
+  },45000);
+}
+function removePlayer(pl){
+  const i=G.players.indexOf(pl);
   if(i<0) return;
-  const wasCur = G.players[G.cur] && G.players[G.cur].id===peerId;
+  const wasCur = G.players[G.cur] && G.players[G.cur].id===pl.id;
   G.players.splice(i,1);
   if(G.cur>i) G.cur--;
   if(G.phase!=='lobby' && G.phase!=='winner'){
@@ -1135,7 +1148,7 @@ function renderLobby(){
   </div>
   <div class="glass" style="border-radius:1.6rem;padding:16px;margin-bottom:12px">
     <p style="font-size:.72rem;color:#94a3b8;font-weight:900;margin:0 0 8px">اللاعبين (${G.players.length}/${MAXP})</p>
-    <div style="display:flex;flex-wrap:wrap;gap:8px">${G.players.map(p=>`<span class="onl-chip ${p.id===myId?'me':''}">${p.id===G.players[0].id?'👑 ':''}${esc(p.name)}${p.id===myId?' (انت)':''}</span>`).join('')}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">${G.players.map(p=>`<span class="onl-chip ${p.id===myId?'me':''}" style="${p.off?'opacity:.4':''}">${p.id===G.players[0].id?'👑 ':''}${esc(p.name)}${p.id===myId?' (انت)':''}</span>`).join('')}</div>
   </div>
   <div class="glass" style="border-radius:1.6rem;padding:16px;margin-bottom:12px">
     <p style="font-size:.72rem;color:#94a3b8;font-weight:900;margin:0 0 6px">اختر مستوى الجرأة</p>
