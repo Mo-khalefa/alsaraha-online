@@ -1062,7 +1062,7 @@ function voiceOff(){
   document.querySelectorAll('audio[data-voice]').forEach(a=>a.remove());
 }
 function voiceBtnHtml(){
-  return `<button class="onl-voice ${voiceOn?'on':''}" onclick="toggleVoice()">${voiceOn?'🎤 الصوت شغال':'🔇 الصوت مقفول'}</button>`;
+  return `<button class="onl-voice ${voiceOn?'on':''}" onclick="toggleVoice()" style="min-height:44px">${voiceOn?'🎤 الميك شغال - اضغط للقفل':'🎙️ الميك مقفول - اضغط للتشغيل'}</button>`;
 }
 function renderHome(){
   const urlCode=new URLSearchParams(location.search).get('room')||'';
