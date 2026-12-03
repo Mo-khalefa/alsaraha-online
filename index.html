@@ -1247,6 +1247,8 @@ function startTimer(){
   const x=loadSess();
   if(x&&x.G&&x.code){
     G=x.G; myName=x.name||''; voiceOn=false;
+    myId=null; render();
+    const t0=setTimeout(()=>{ if(G && !(peer&&peer.open && (isHost||(conns.host&&conns.host.open)))){ toast('الغرفة القديمة مش متاحة'); goHome(); } },45000);
     if(x.role==='host'){ isHost=true; conns={}; toast('بنرجع الغرفة تاني…'); hostPeer(G.code,myName,true); return; }
     isHost=false; toast('بنرجع نوصل بالغرفة…'); guestPeer(G.code,0); return;
   }
