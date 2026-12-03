@@ -828,7 +828,7 @@ function joinRoom(name,code){
   myName=name; isHost=false;
   peer=new Peer();
   let done=false;
-  const fail=()=>{ if(done)return; done=true; toast('الكود مش صحيح أو الغرفة اتقفلت'); try{peer.destroy()}catch(e){} goHome(); };
+  const fail=(why)=>{ if(done)return; done=true; toast(why==='notfound'?'الكود مش صحيح أو الغرفة اتقفلت':'الاتصال مكملش، جرب تاني (ممكن الشبكة تكون ضعيفة)'); try{peer.destroy()}catch(e){} goHome(); };
   setTimeout(()=>{ if(!G) fail(); },25000);
   peer.on('open', id=>{
     myId=id;
@@ -841,7 +841,7 @@ function joinRoom(name,code){
     c.on('close', ()=>{ if(G){ toast('صاحب الغرفة خرج، اللعبة خلصت'); try{peer.destroy()}catch(e){} G=null; goHome(); } });
     c.on('error', fail);
   });
-  peer.on('error', e=>{ if(e.type==='peer-unavailable') fail(); });
+  peer.on('error', e=>{ if(e.type==='peer-unavailable') fail('notfound'); });
 }
 function hostMsg(c,d){
   if(!G) return;
